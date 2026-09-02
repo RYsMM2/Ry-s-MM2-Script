@@ -1,0 +1,645 @@
+--==================================================
+-- RYSSCRIPTS - TRADE CONTROL
+-- ACCENT REDESIGN / UI ONLY
+--==================================================
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+--==================================================
+-- THEME
+-- Based on the supplied RYS profile picture:
+-- electric blue / cyan / silver / deep black.
+--==================================================
+
+local THEME = {
+    Background = Color3.fromRGB(5, 7, 12),
+    Surface = Color3.fromRGB(9, 12, 19),
+    Surface2 = Color3.fromRGB(13, 17, 26),
+    Surface3 = Color3.fromRGB(18, 23, 34),
+
+    Blue = Color3.fromRGB(35, 125, 255),
+    Cyan = Color3.fromRGB(0, 215, 255),
+    BrightBlue = Color3.fromRGB(65, 160, 255),
+    Silver = Color3.fromRGB(225, 230, 238),
+
+    Text = Color3.fromRGB(245, 247, 252),
+    Muted = Color3.fromRGB(125, 135, 150),
+
+    Green = Color3.fromRGB(55, 235, 130),
+    Yellow = Color3.fromRGB(255, 195, 55),
+    Red = Color3.fromRGB(255, 75, 85),
+}
+
+--==================================================
+-- PLAYER PROFILE
+--==================================================
+-- Uses the local player's Roblox avatar automatically.
+-- No image/decal asset ID is required.
+
+local function getPlayerAvatar()
+    local ok, image = pcall(function()
+        local content, isReady = Players:GetUserThumbnailAsync(
+            player.UserId,
+            Enum.ThumbnailType.HeadShot,
+            Enum.ThumbnailSize.Size420x420
+        )
+
+        return content
+    end)
+
+    if ok and image then
+        return image
+    end
+
+    return ""
+end
+
+--==================================================
+-- HELPERS
+--==================================================
+
+local function corner(parent, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 8)
+    c.Parent = parent
+    return c
+end
+
+local function stroke(parent, color, thickness, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color
+    s.Thickness = thickness or 1
+    s.Transparency = transparency or 0
+    s.Parent = parent
+    return s
+end
+
+local function padding(parent, left, right, top, bottom)
+    local p = Instance.new("UIPadding")
+    p.PaddingLeft = UDim.new(0, left or 0)
+    p.PaddingRight = UDim.new(0, right or 0)
+    p.PaddingTop = UDim.new(0, top or 0)
+    p.PaddingBottom = UDim.new(0, bottom or 0)
+    p.Parent = parent
+    return p
+end
+
+local function tween(object, time, properties, style, direction)
+    local t = TweenService:Create(
+        object,
+        TweenInfo.new(
+            time or 0.2,
+            style or Enum.EasingStyle.Quint,
+            direction or Enum.EasingDirection.Out
+        ),
+        properties
+    )
+    t:Play()
+    return t
+end
+
+--==================================================
+-- SCREEN GUI
+--==================================================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RYs_TradeControl"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999999
+gui.Parent = player:WaitForChild("PlayerGui")
+
+--==================================================
+-- TOP-RIGHT NOTIFICATIONS
+--==================================================
+
+local notifierHolder = Instance.new("Frame")
+notifierHolder.Name = "NotifierHolder"
+notifierHolder.Size = UDim2.fromOffset(320, 360)
+notifierHolder.Position = UDim2.new(1, -335, 0, 18)
+notifierHolder.BackgroundTransparency = 1
+notifierHolder.Parent = gui
+
+local notifierLayout = Instance.new("UIListLayout")
+notifierLayout.SortOrder = Enum.SortOrder.LayoutOrder
+notifierLayout.Padding = UDim.new(0, 9)
+notifierLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+notifierLayout.Parent = notifierHolder
+
+local notificationId = 0
+
+local function notify(titleText, messageText, color)
+    notificationId += 1
+
+    local notification = Instance.new("Frame")
+    notification.Name = "Notification"
+    notification.Size = UDim2.fromOffset(305, 70)
+    notification.BackgroundColor3 = THEME.Surface
+    notification.BorderSizePixel = 0
+    notification.LayoutOrder = -notificationId
+    notification.Parent = notifierHolder
+
+    corner(notification, 11)
+    stroke(notification, color, 1.25, 0.15)
+
+    local accent = Instance.new("Frame")
+    accent.Size = UDim2.fromOffset(3, 46)
+    accent.Position = UDim2.fromOffset(8, 12)
+    accent.BackgroundColor3 = color
+    accent.BorderSizePixel = 0
+    accent.Parent = notification
+    corner(accent, 2)
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -38, 0, 20)
+    title.Position = UDim2.fromOffset(22, 9)
+    title.BackgroundTransparency = 1
+    title.Text = string.upper(titleText)
+    title.TextColor3 = color
+    title.TextSize = 11
+    title.Font = Enum.Font.GothamBold
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = notification
+
+    local message = Instance.new("TextLabel")
+    message.Size = UDim2.new(1, -38, 0, 25)
+    message.Position = UDim2.fromOffset(22, 32)
+    message.BackgroundTransparency = 1
+    message.Text = messageText
+    message.TextColor3 = THEME.Text
+    message.TextTransparency = 0.12
+    message.TextSize = 9
+    message.Font = Enum.Font.Gotham
+    message.TextXAlignment = Enum.TextXAlignment.Left
+    message.Parent = notification
+
+    notification.Position = UDim2.new(1, 35, 0, 0)
+
+    tween(notification, 0.28, {
+        Position = UDim2.new(0, 0, 0, 0)
+    })
+
+    task.delay(3, function()
+        if not notification.Parent then
+            return
+        end
+
+        local out = tween(notification, 0.25, {
+            Position = UDim2.new(1, 35, 0, 0)
+        }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+
+        out.Completed:Wait()
+        notification:Destroy()
+    end)
+end
+
+--==================================================
+-- DRAG
+--==================================================
+
+local function makeDraggable(frame, dragObject)
+    local dragging = false
+    local dragStart
+    local startPosition
+
+    dragObject.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+            dragging = true
+            dragStart = input.Position
+            startPosition = frame.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then
+            return
+        end
+
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+            local delta = input.Position - dragStart
+
+            frame.Position = UDim2.new(
+                startPosition.X.Scale,
+                startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale,
+                startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+--==================================================
+-- MAIN WINDOW
+--==================================================
+
+local control = Instance.new("Frame")
+control.Name = "TradeControl"
+control.Size = UDim2.fromOffset(292, 285)
+control.Position = UDim2.new(0, 22, 0.5, -142)
+control.BackgroundColor3 = THEME.Background
+control.BorderSizePixel = 0
+control.ZIndex = 100
+control.Parent = gui
+
+corner(control, 16)
+stroke(control, THEME.Blue, 1.5, 0.05)
+
+-- Soft outer glow
+local glow = Instance.new("ImageLabel")
+glow.Name = "BlueGlow"
+glow.AnchorPoint = Vector2.new(0.5, 0.5)
+glow.Position = UDim2.fromScale(0.5, 0.5)
+glow.Size = UDim2.new(1, 44, 1, 44)
+glow.BackgroundTransparency = 1
+glow.Image = "rbxassetid://5028857084"
+glow.ImageColor3 = THEME.Blue
+glow.ImageTransparency = 0.86
+glow.ScaleType = Enum.ScaleType.Slice
+glow.SliceCenter = Rect.new(24, 24, 276, 276)
+glow.ZIndex = 99
+glow.Parent = control
+
+--==================================================
+-- HEADER
+--==================================================
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, -20, 0, 62)
+header.Position = UDim2.fromOffset(10, 9)
+header.BackgroundColor3 = THEME.Surface
+header.BorderSizePixel = 0
+header.ZIndex = 101
+header.Parent = control
+
+corner(header, 12)
+stroke(header, THEME.BrightBlue, 0.8, 0.7)
+makeDraggable(control, header)
+
+-- PFP / logo badge
+local avatar = Instance.new("ImageLabel")
+avatar.Size = UDim2.fromOffset(46, 46)
+avatar.Position = UDim2.fromOffset(8, 8)
+avatar.BackgroundColor3 = THEME.Surface3
+avatar.BorderSizePixel = 0
+avatar.ZIndex = 103
+avatar.Parent = header
+corner(avatar, 11)
+stroke(avatar, THEME.Cyan, 1.2, 0.15)
+
+local playerAvatar = getPlayerAvatar()
+
+if playerAvatar ~= "" then
+    avatar.Image = playerAvatar
+    avatar.ScaleType = Enum.ScaleType.Crop
+else
+    avatar.Image = ""
+end
+
+local avatarFallback = Instance.new("TextLabel")
+avatarFallback.Size = UDim2.fromOffset(46, 46)
+avatarFallback.Position = UDim2.fromOffset(8, 8)
+avatarFallback.BackgroundTransparency = 1
+avatarFallback.Text = string.upper(string.sub(player.DisplayName, 1, 2))
+avatarFallback.TextColor3 = THEME.Cyan
+avatarFallback.TextSize = 14
+avatarFallback.Font = Enum.Font.GothamBlack
+avatarFallback.ZIndex = 102
+avatarFallback.Parent = header
+
+avatarFallback.Visible = (playerAvatar == "")
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -112, 0, 22)
+title.Position = UDim2.fromOffset(64, 9)
+title.BackgroundTransparency = 1
+title.Text = player.DisplayName
+title.TextColor3 = THEME.Text
+title.TextSize = 13
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextTruncate = Enum.TextTruncate.AtEnd
+title.ZIndex = 103
+title.Parent = header
+
+local creator = Instance.new("TextLabel")
+creator.Size = UDim2.new(1, -112, 0, 17)
+creator.Position = UDim2.fromOffset(64, 32)
+creator.BackgroundTransparency = 1
+creator.Text = "@" .. player.Name .. "  â€¢  RYS TRADE CONTROL"
+creator.TextColor3 = THEME.Muted
+creator.TextSize = 7
+creator.Font = Enum.Font.GothamMedium
+creator.TextXAlignment = Enum.TextXAlignment.Left
+creator.TextTruncate = Enum.TextTruncate.AtEnd
+creator.ZIndex = 103
+creator.Parent = header
+
+-- Blue status dot
+local online = Instance.new("Frame")
+online.Size = UDim2.fromOffset(7, 7)
+online.Position = UDim2.new(1, -42, 0, 17)
+online.BackgroundColor3 = THEME.Cyan
+online.BorderSizePixel = 0
+online.ZIndex = 104
+online.Parent = header
+corner(online, 8)
+
+local onlineText = Instance.new("TextLabel")
+onlineText.Size = UDim2.fromOffset(35, 12)
+onlineText.Position = UDim2.new(1, -55, 0, 29)
+onlineText.BackgroundTransparency = 1
+onlineText.Text = "READY"
+onlineText.TextColor3 = THEME.Cyan
+onlineText.TextSize = 6
+onlineText.Font = Enum.Font.GothamBold
+onlineText.TextXAlignment = Enum.TextXAlignment.Right
+onlineText.ZIndex = 104
+onlineText.Parent = header
+
+-- Close
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(23, 23)
+close.Position = UDim2.new(1, -29, 0, -5)
+close.BackgroundColor3 = THEME.Surface3
+close.BorderSizePixel = 0
+close.Text = "Ã—"
+close.TextColor3 = THEME.Silver
+close.TextSize = 15
+close.Font = Enum.Font.GothamBold
+close.AutoButtonColor = false
+close.ZIndex = 110
+close.Parent = header
+corner(close, 7)
+
+close.MouseEnter:Connect(function()
+    tween(close, 0.12, {BackgroundColor3 = THEME.Red, TextColor3 = THEME.Text})
+end)
+
+close.MouseLeave:Connect(function()
+    tween(close, 0.12, {BackgroundColor3 = THEME.Surface3, TextColor3 = THEME.Silver})
+end)
+
+--==================================================
+-- SECTION LABEL
+--==================================================
+
+local section = Instance.new("TextLabel")
+section.Size = UDim2.new(1, -28, 0, 18)
+section.Position = UDim2.fromOffset(14, 78)
+section.BackgroundTransparency = 1
+section.Text = "TRADE CONTROL"
+section.TextColor3 = THEME.Muted
+section.TextSize = 7
+section.Font = Enum.Font.GothamBold
+section.TextXAlignment = Enum.TextXAlignment.Left
+section.ZIndex = 102
+section.Parent = control
+
+--==================================================
+-- BUTTON CREATOR
+--==================================================
+
+local function createButton(text, y, accent)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -28, 0, 36)
+    button.Position = UDim2.fromOffset(14, y)
+    button.BackgroundColor3 = THEME.Surface
+    button.BorderSizePixel = 0
+    button.Text = ""
+    button.AutoButtonColor = false
+    button.ZIndex = 102
+    button.Parent = control
+
+    corner(button, 9)
+    local buttonStroke = stroke(button, THEME.Surface3, 1, 0.15)
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.fromOffset(3, 20)
+    bar.Position = UDim2.fromOffset(9, 8)
+    bar.BackgroundColor3 = accent
+    bar.BorderSizePixel = 0
+    bar.ZIndex = 103
+    bar.Parent = button
+    corner(bar, 2)
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -30, 1, 0)
+    label.Position = UDim2.fromOffset(22, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = THEME.Text
+    label.TextSize = 9
+    label.Font = Enum.Font.GothamBold
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 103
+    label.Parent = button
+
+    button.MouseEnter:Connect(function()
+        tween(button, 0.12, {BackgroundColor3 = THEME.Surface3})
+        tween(buttonStroke, 0.12, {Color = accent, Transparency = 0.25})
+        tween(label, 0.12, {TextColor3 = accent})
+    end)
+
+    button.MouseLeave:Connect(function()
+        tween(button, 0.12, {BackgroundColor3 = THEME.Surface})
+        tween(buttonStroke, 0.12, {Color = THEME.Surface3, Transparency = 0.15})
+        tween(label, 0.12, {TextColor3 = THEME.Text})
+    end)
+
+    button.MouseButton1Down:Connect(function()
+        tween(button, 0.07, {Size = UDim2.new(1, -32, 0, 34)})
+    end)
+
+    button.MouseButton1Up:Connect(function()
+        tween(button, 0.09, {Size = UDim2.new(1, -28, 0, 36)})
+    end)
+
+    return button, label
+end
+
+--==================================================
+-- BUTTONS
+--==================================================
+
+local freeze, freezeLabel = createButton(
+    "FREEZE TRADE",
+    100,
+    THEME.Yellow
+)
+
+local forceAccept, forceAcceptLabel = createButton(
+    "FORCE ACCEPT",
+    142,
+    THEME.Green
+)
+
+local cancelTrade, cancelTradeLabel = createButton(
+    "CANCEL TRADE",
+    184,
+    THEME.Red
+)
+
+--==================================================
+-- STATUS
+--==================================================
+
+local statusBox = Instance.new("Frame")
+statusBox.Size = UDim2.new(1, -28, 0, 35)
+statusBox.Position = UDim2.fromOffset(14, 226)
+statusBox.BackgroundColor3 = THEME.Surface
+statusBox.BorderSizePixel = 0
+statusBox.ZIndex = 102
+statusBox.Parent = control
+
+corner(statusBox, 9)
+local statusStroke = stroke(statusBox, THEME.Green, 1, 0.35)
+
+local dot = Instance.new("Frame")
+dot.Size = UDim2.fromOffset(7, 7)
+dot.Position = UDim2.fromOffset(10, 14)
+dot.BackgroundColor3 = THEME.Green
+dot.BorderSizePixel = 0
+dot.ZIndex = 103
+dot.Parent = statusBox
+corner(dot, 8)
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -30, 1, 0)
+status.Position = UDim2.fromOffset(25, 0)
+status.BackgroundTransparency = 1
+status.Text = "SUCCESS: READY"
+status.TextColor3 = THEME.Green
+status.TextSize = 7
+status.Font = Enum.Font.GothamBold
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.ZIndex = 103
+status.Parent = statusBox
+
+local function setStatus(text, color)
+    status.Text = text
+    status.TextColor3 = color
+    dot.BackgroundColor3 = color
+    statusStroke.Color = color
+end
+
+local function resetFeatureUI()
+    freezeLabel.Text = "FREEZE TRADE"
+    forceAcceptLabel.Text = "FORCE ACCEPT"
+    cancelTradeLabel.Text = "CANCEL TRADE"
+    setStatus("SUCCESS: READY", THEME.Green)
+end
+
+--==================================================
+-- BUTTON LOGIC
+-- UI FEEDBACK ONLY
+--==================================================
+
+freeze.MouseButton1Click:Connect(function()
+    freezeLabel.Text = "WORKING..."
+    setStatus("STATUS: WORKING...", THEME.Yellow)
+
+    notify(
+        "Trade Control",
+        "Freeze Trade activated",
+        THEME.Yellow
+    )
+
+    task.wait(0.7)
+
+    freezeLabel.Text = "TRADE FROZEN"
+    setStatus("TRADE FROZEN", THEME.Cyan)
+
+    notify(
+        "Trade Control",
+        "Trade frozen",
+        THEME.Cyan
+    )
+
+    task.wait(1)
+    resetFeatureUI()
+end)
+
+forceAccept.MouseButton1Click:Connect(function()
+    forceAcceptLabel.Text = "WORKING..."
+    setStatus("STATUS: WORKING...", THEME.Yellow)
+
+    notify(
+        "Trade Control",
+        "Force Accept activated",
+        THEME.Green
+    )
+
+    task.wait(0.7)
+
+    forceAcceptLabel.Text = "ACCEPTED"
+    setStatus("TRADE ACCEPTED", THEME.Green)
+
+    notify(
+        "Trade Control",
+        "Trade accepted",
+        THEME.Green
+    )
+
+    task.wait(1)
+    resetFeatureUI()
+end)
+
+cancelTrade.MouseButton1Click:Connect(function()
+    cancelTradeLabel.Text = "CANCELLED"
+    setStatus("TRADE CANCELLED", THEME.Red)
+
+    notify(
+        "Trade Control",
+        "Trade cancelled",
+        THEME.Red
+    )
+
+    task.wait(1)
+    resetFeatureUI()
+end)
+
+--==================================================
+-- CLOSE ANIMATION
+--==================================================
+
+close.MouseButton1Click:Connect(function()
+    local tweenOut = tween(
+        control,
+        0.22,
+        {
+            Size = UDim2.fromOffset(0, 0),
+            BackgroundTransparency = 1
+        },
+        Enum.EasingStyle.Quad,
+        Enum.EasingDirection.In
+    )
+
+    tweenOut.Completed:Wait()
+    gui:Destroy()
+end)
+
+--==================================================
+-- STARTUP
+--==================================================
+
+task.wait(0.5)
+
+notify(
+    "RysScripts",
+    "Trade Control loaded",
+    THEME.Cyan
+)
