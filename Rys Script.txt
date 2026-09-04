@@ -243,6 +243,44 @@ local function makeDraggable(frame, dragObject)
 end
 
 --==================================================
+-- OPEN / CLOSE BUTTON
+--==================================================
+
+local openButton = Instance.new("TextButton")
+openButton.Name = "OpenRYS"
+openButton.Size = UDim2.fromOffset(48, 48)
+openButton.Position = UDim2.fromOffset(18, 120)
+openButton.BackgroundColor3 = THEME.Surface
+openButton.BorderSizePixel = 0
+openButton.Text = "RS"
+openButton.TextColor3 = THEME.Cyan
+openButton.TextSize = 14
+openButton.Font = Enum.Font.GothamBlack
+openButton.AutoButtonColor = false
+openButton.ZIndex = 120
+openButton.Visible = false
+openButton.Parent = gui
+
+corner(openButton, 14)
+local openStroke = stroke(openButton, THEME.Blue, 1.5, 0.05)
+
+openButton.MouseEnter:Connect(function()
+    tween(openButton, 0.12, {
+        Size = UDim2.fromOffset(52, 52),
+        TextColor3 = THEME.Text
+    })
+    tween(openStroke, 0.12, {Color = THEME.Cyan})
+end)
+
+openButton.MouseLeave:Connect(function()
+    tween(openButton, 0.12, {
+        Size = UDim2.fromOffset(48, 48),
+        TextColor3 = THEME.Cyan
+    })
+    tween(openStroke, 0.12, {Color = THEME.Blue})
+end)
+
+--==================================================
 -- MAIN WINDOW
 --==================================================
 
@@ -544,11 +582,74 @@ local function resetFeatureUI()
 end
 
 --==================================================
+-- MM2 TRADE UI DETECTION
+--==================================================
+-- This only checks whether a visible trade interface exists
+-- in PlayerGui. The names below are easy to change if your
+-- MM2 build uses a different ScreenGui name.
+
+local TRADE_GUI_NAMES = {
+    Trade = true,
+    TradeGUI = true,
+    TradeUI = true,
+    TradeGui = true,
+    Trading = true,
+}
+
+local function isGuiObjectVisible(guiObject)
+    if not guiObject:IsA("GuiObject") or not guiObject.Visible then
+        return false
+    end
+
+    local current = guiObject
+    while current and current ~= player.PlayerGui do
+        if current:IsA("GuiObject") and not current.Visible then
+            return false
+        end
+        current = current.Parent
+    end
+
+    return true
+end
+
+local function isTradeUIOpen()
+    for _, child in ipairs(player.PlayerGui:GetChildren()) do
+        if child:IsA("ScreenGui") and TRADE_GUI_NAMES[child.Name] then
+            if child.Enabled then
+                for _, descendant in ipairs(child:GetDescendants()) do
+                    if isGuiObjectVisible(descendant) then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+
+    return false
+end
+
+local function showNotInTradeError()
+    setStatus("ERROR: Not in trade", THEME.Red)
+    notify("Trade Control", "ERROR: Not in trade", THEME.Red)
+
+    task.delay(1.5, function()
+        if control.Parent then
+            resetFeatureUI()
+        end
+    end)
+end
+
+--==================================================
 -- BUTTON LOGIC
 -- UI FEEDBACK ONLY
 --==================================================
 
 freeze.MouseButton1Click:Connect(function()
+    if not isTradeUIOpen() then
+        showNotInTradeError()
+        return
+    end
+
     freezeLabel.Text = "WORKING..."
     setStatus("STATUS: WORKING...", THEME.Yellow)
 
@@ -574,6 +675,11 @@ freeze.MouseButton1Click:Connect(function()
 end)
 
 forceAccept.MouseButton1Click:Connect(function()
+    if not isTradeUIOpen() then
+        showNotInTradeError()
+        return
+    end
+
     forceAcceptLabel.Text = "WORKING..."
     setStatus("STATUS: WORKING...", THEME.Yellow)
 
@@ -599,6 +705,11 @@ forceAccept.MouseButton1Click:Connect(function()
 end)
 
 cancelTrade.MouseButton1Click:Connect(function()
+    if not isTradeUIOpen() then
+        showNotInTradeError()
+        return
+    end
+
     cancelTradeLabel.Text = "CANCELLED"
     setStatus("TRADE CANCELLED", THEME.Red)
 
@@ -616,7 +727,16 @@ end)
 -- CLOSE ANIMATION
 --==================================================
 
-close.MouseButton1Click:Connect(function()
+local isOpen = true
+local normalSize = UDim2.fromOffset(292, 285)
+
+local function closePanel()
+    if not isOpen then
+        return
+    end
+
+    isOpen = false
+
     local tweenOut = tween(
         control,
         0.22,
@@ -628,9 +748,39 @@ close.MouseButton1Click:Connect(function()
         Enum.EasingDirection.In
     )
 
-    tweenOut.Completed:Wait()
-    gui:Destroy()
-end)
+    tweenOut.Completed:Connect(function()
+        control.Visible = false
+        control.Size = normalSize
+        control.BackgroundTransparency = 0
+        openButton.Visible = true
+    end)
+end
+
+local function openPanel()
+    if isOpen then
+        return
+    end
+
+    isOpen = true
+    openButton.Visible = false
+    control.Visible = true
+    control.Size = UDim2.fromOffset(0, 0)
+    control.BackgroundTransparency = 1
+
+    tween(
+        control,
+        0.25,
+        {
+            Size = normalSize,
+            BackgroundTransparency = 0
+        },
+        Enum.EasingStyle.Back,
+        Enum.EasingDirection.Out
+    )
+end
+
+close.MouseButton1Click:Connect(closePanel)
+openButton.MouseButton1Click:Connect(openPanel)
 
 --==================================================
 -- STARTUP
